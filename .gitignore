@@ -43,3 +43,9 @@ next-env.d.ts
 
 # drizzle
 /drizzle
+
+# local sqlite database (see .env.local)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

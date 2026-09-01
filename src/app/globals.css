@@ -1,26 +1,37 @@
 @import "tailwindcss";
 
+* {
+    box-sizing: border-box;
+    touch-action: pan-x pan-y;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+}
+
 :root {
-    --background: #ffffff;
-    --foreground: #171717;
+    --background-image: url("/bg.png");
+    --font-default-sans: sans-serif;
+    --font-default-serif: serif;
+    --font-default-mono: monospace;
+}
+
+/* DESIGN.md 色板：仅可用以下颜色，禁止以任意值语法自定义其他颜色 */
+@theme {
+    --color-paper: #ffffff;
+    --color-ink: #000000;
+    --color-gray: #999999;
+    --color-blue: #0e90d2;
+    --color-mist: #bfbfbf;
+    --color-smoke: #a0a0a0;
 }
 
 @theme inline {
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --font-sans: var(--font-geist-sans);
-    --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-    :root {
-        --background: #0a0a0a;
-        --foreground: #ededed;
-    }
+    --background-image-default: var(--background-image);
+    --font-sans: var(--font-default-sans);
+    --font-serif: var(--font-default-serif);
+    --font-mono: var(--font-default-mono);
 }
 
 body {
-    background: var(--background);
-    color: var(--foreground);
-    font-family: Arial, Helvetica, sans-serif;
+    background-image: var(--background-image);
+    font-family: var(--font-default-sans);
 }
