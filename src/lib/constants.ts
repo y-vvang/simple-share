@@ -16,6 +16,8 @@ export const constants = {
     qr: {
         // 分享 URL 超过该长度时不生成二维码
         maxUrlLength: 1000,
+        // 二维码每个模块的边长（像素），用于展示及导出 PNG/SVG
+        modulePx: 4,
     },
     format: {
         N: /^\d+$/,

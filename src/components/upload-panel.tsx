@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import QrCode from "@/components/qr-code";
+import QrCard from "@/components/qr-code";
 import { constants } from "@/lib/constants";
 import { fmtBytes } from "@/lib/format";
 
@@ -153,7 +153,7 @@ export default function UploadPanel() {
                     <p className="text-sm text-gray">
                         凭证 {result.credential} · 第 {result.seq} 个文件
                     </p>
-                    {url.length <= constants.qr.maxUrlLength && <QrCode text={url} />}
+                    <QrCard text={url} />
                 </div>
             )}
         </div>

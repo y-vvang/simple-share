@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import QrCode from "@/components/qr-code";
+import QrCard from "@/components/qr-code";
 import { constants } from "@/lib/constants";
 import { fmtBytes } from "@/lib/format";
 import { encodeHardcode } from "@/lib/hardcode";
@@ -90,7 +90,7 @@ export default function HardcodePanel() {
                             {copied ? "已复制" : "复制"}
                         </button>
                     </div>
-                    {url.length <= constants.qr.maxUrlLength && <QrCode text={url} />}
+                    <QrCard text={url} />
                 </div>
             )}
         </div>

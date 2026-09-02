@@ -2,8 +2,9 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import FilePreview from "@/components/file-preview";
+import QrCard from "@/components/qr-code";
 import { fmtBytes } from "@/lib/format";
-import { decodeHardcode } from "@/lib/hardcode";
+import { decodeHardcode, hardcodeText } from "@/lib/hardcode";
 
 // 硬编码查看器：文件内容在 URL 的 # 之后，由浏览器本地解码，服务器不参与
 const subscribe = () => () => {};
@@ -28,6 +29,7 @@ export default function HardcodeViewer() {
 
     const dataUrl = `data:${payload.mime};base64,${payload.dataB64}`;
     const media = /^(image|video|audio)\//.test(payload.mime);
+    const isText = payload.mime.startsWith("text/");
 
     return (
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
@@ -53,9 +55,15 @@ export default function HardcodeViewer() {
                         </div>
                     </div>
                     {media && <FilePreview mime={payload.mime} src={dataUrl} />}
+                    {isText && (
+                        <pre className="max-h-[560px] overflow-auto whitespace-pre-wrap border border-mist bg-paper p-3 font-mono text-sm">
+                            {hardcodeText(payload.dataB64)}
+                        </pre>
+                    )}
                     <a className="w-fit cursor-pointer bg-blue px-3 py-1.5 text-paper" href={dataUrl} download={payload.name}>
                         下载
                     </a>
+                    <QrCard />
                 </div>
             </section>
         </div>

@@ -21,12 +21,12 @@ Ultra-lightweight (极轻量) file sharing with two modes:
 
 ### Routes
 
-- `/` — upload panel + hardcode panel
-- `/file/{credential}/{index}` — server-rendered file card; inline preview (fullscreen-capable) for image/video/audio, download / open-in-new-window buttons
+- `/` — upload panel + hardcode panel + credential file-listing panel
+- `/file/{credential}/{index}` — server-rendered file card; inline preview for image/video/audio (fullscreen-capable) and `text/*` (mono `pre`), QR card, download / open-in-new-window buttons
 - `/file/{credential}/{index}/raw` — streamed file bytes (`?dl=1` switches `Content-Disposition` to attachment)
-- `/h` — hardcode viewer (client-side hash decode)
-- `/admin` — all admin operations live here: enter `DELETE_SECRET_TOKEN` + credential → list / delete files
-- `/api/upload` (POST, raw body = file, query: credential/name) · `/api/quota` (GET) · `/api/admin/files` (GET/DELETE, `x-admin-token` header)
+- `/h` — hardcode viewer (client-side hash decode; media preview, `text/*` mono preview, QR card)
+- `/admin` — admin operations: enter `DELETE_SECRET_TOKEN` + credential → list (public data) / delete files
+- `/api/upload` (POST, raw body = file, query: credential/name) · `/api/quota` (GET) · `/api/files` (GET — public per-credential listing) · `/api/admin/files` (DELETE only, `x-admin-token` header)
 
 ### Key design decisions
 
@@ -34,6 +34,8 @@ Ultra-lightweight (极轻量) file sharing with two modes:
 - **Quota**: `credential_usage.used_bytes` is maintained by triggers on `files` insert/delete (prepush drops, postpush recreates them — drizzle-kit cannot manage triggers). The upload route pre-checks the cap, then re-checks the trigger-maintained total after streaming to settle concurrent uploads.
 - **Ordinals**: the `{index}` in `/file/{c}/{i}` is claimed atomically from `credential_usage.last_seq` (insert … onConflictDoUpdate … returning). `last_seq` only grows: deleted ordinals leave gaps, so a shared URL never comes to point at different content.
 - **Failure = delete the row**: any mid-upload error (Content-Length mismatch, client abort, over cap) deletes the `files` row — the delete trigger rolls `used_bytes` back and cascades chunk cleanup. Deletion in the admin route relies on the same trigger.
+- **Public listing**: `/api/files` is unauthenticated by design — anyone entering a credential sees its filenames/sizes/ordinals; only deletion is privileged (admin page + token). `FileTable` is the shared table used by both the home listing panel and the admin page.
+- **QR**: one `QrCard` client component (QR rendered from the qrcode-generator module matrix, PNG via canvas / SVG via Blob download, module pixel size from `constants.qr.modulePx`). On `/file` and `/h` it encodes the page URL itself; over `constants.qr.maxUrlLength` it degrades to a hint.
 
 ## Architecture
 

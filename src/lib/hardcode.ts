@@ -46,3 +46,8 @@ export function decodeHardcode(hash: string): HardcodePayload | null {
         return null;
     }
 }
+
+// 文本类硬编码内容（text/* 预览用）
+export function hardcodeText(dataB64: string): string {
+    return new TextDecoder().decode(b64ToBytes(dataB64));
+}

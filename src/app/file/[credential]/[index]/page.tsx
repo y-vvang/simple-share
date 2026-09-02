@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import FilePreview from "@/components/file-preview";
+import QrCard from "@/components/qr-code";
+import TextPreview from "@/components/text-preview";
 import { db } from "@/lib/db";
 import { files } from "@/lib/db/schema";
 import { fmtBytes } from "@/lib/format";
@@ -40,6 +42,7 @@ export default async function FilePage({ params }: Props) {
 
     const raw = `/file/${c}/${i}/raw`;
     const media = /^(image|video|audio)\//.test(row.mime);
+    const isText = row.mime.startsWith("text/");
 
     return (
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
@@ -71,6 +74,7 @@ export default async function FilePage({ params }: Props) {
                         </div>
                     </div>
                     {media && <FilePreview mime={row.mime} src={raw} />}
+                    {isText && <TextPreview src={raw} />}
                     <div className="flex gap-3">
                         <a className="cursor-pointer bg-blue px-3 py-1.5 text-paper" href={`${raw}?dl=1`}>
                             下载
@@ -84,6 +88,7 @@ export default async function FilePage({ params }: Props) {
                             新窗口打开
                         </a>
                     </div>
+                    <QrCard />
                 </div>
             </section>
         </div>

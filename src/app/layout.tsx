@@ -19,7 +19,7 @@ export default function RootLayout({
         <html lang="zh-CN" className="h-full antialiased">
             <body className="flex min-h-full flex-col">
                 <header className="mx-auto flex w-full max-w-3xl items-baseline gap-3 px-4 pb-4 pt-8">
-                    <h1 className="text-2xl font-bold">Simple Share</h1>
+                    <Link href="/" className="text-2xl font-bold">Simple Share</Link>
                     <span className="text-sm text-gray">极简文件分享</span>
                 </header>
                 <main className="flex-1">{children}</main>
