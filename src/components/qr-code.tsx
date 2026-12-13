@@ -54,14 +54,14 @@ function download(href: string, name: string) {
     a.click();
 }
 
-// 二维码卡片：展示 + PNG/SVG 下载。不传 text 时使用当前页面地址。
-export default function QrCard({ text }: { text?: string }) {
+// 二维码卡片：展示 + PNG/SVG 下载。不传 text 时使用当前页面地址；suffix 追加在其后（如 "/raw"）。
+export default function QrCard({ text, suffix }: { text?: string; suffix?: string }) {
     const href = useSyncExternalStore(
         subscribe,
         () => window.location.href,
         () => "",
     );
-    const url = text ?? href;
+    const url = (text ?? href) + (suffix ?? "");
 
     const built = useMemo(() => (url ? build(url) : null), [url]);
 

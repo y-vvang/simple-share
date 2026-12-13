@@ -11,6 +11,8 @@ export const files = sqliteTable(
         name: text("name").notNull(),
         mime: text("mime").notNull(),
         size: integer("size").notNull(),
+        // 可选的按文件删除密码的 bcryptjs 哈希；为空表示该文件只能由管理密钥删除
+        deleteHash: text("delete_hash"),
         createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     },
     (t) => [

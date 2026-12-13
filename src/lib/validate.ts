@@ -29,3 +29,13 @@ export function sanitizeName(raw: string): string {
         .join("");
     return cleaned.trim().slice(0, constants.upload.filenameMax) || "file";
 }
+
+// 删除密码经 encodeURIComponent 编码后放入头（浏览器 fetch 的头值不容许非 Latin-1 字符），
+// 服务端还原；空串表示未设置，非法百分号编码返回 null
+export function parseDeletePassword(raw: string | null): string | null {
+    try {
+        return decodeURIComponent(raw ?? "");
+    } catch {
+        return null;
+    }
+}

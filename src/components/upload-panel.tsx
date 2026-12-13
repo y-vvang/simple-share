@@ -22,6 +22,7 @@ interface UploadResult {
 export default function UploadPanel() {
     const [credential, setCredential] = useState("");
     const [quota, setQuota] = useState<Quota | null>(null);    const [file, setFile] = useState<File | null>(null);
+    const [deletePassword, setDeletePassword] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [result, setResult] = useState<UploadResult | null>(null);
@@ -57,17 +58,25 @@ export default function UploadPanel() {
         setResult(null);
         setCopied(false);
         try {
+            const headers: Record<string, string> = { "Content-Type": file.type || "application/octet-stream" };
+            // 百分号编码：浏览器 fetch 的头值不容许非 Latin-1 字符（如中文密码）
+            if (deletePassword) headers["x-delete-password"] = encodeURIComponent(deletePassword);
             const res = await fetch(
                 `/api/upload?credential=${credential}&name=${encodeURIComponent(file.name)}`,
                 {
                     method: "POST",
-                    headers: { "Content-Type": file.type || "application/octet-stream" },
+                    headers,
                     body: file,
                 },
             );
-            const data = await res.json();
+            // 平台/代理层可能返回非 JSON 的 413（应用自身的 413 带 JSON error）
+            const data = await res.json().catch(() => null);
             if (!res.ok) {
-                setError(data.error ?? "上传失败");
+                if (res.status === 413 && !data?.error) {
+                    setError("上传请求被平台拒绝（413 Payload Too Large）：文件超出部署环境允许的最大请求体积");
+                } else {
+                    setError(data?.error ?? "上传失败");
+                }
             } else {
                 setResult(data);
                 setFile(null);
@@ -124,6 +133,22 @@ export default function UploadPanel() {
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 aria-label="选择文件"
             />
+            <label className="flex items-center gap-2 text-sm">
+                <span>删除密码</span>
+                <input
+                    className="w-36 border border-mist bg-paper px-2 py-1 focus:border-blue focus:outline-none"
+                    type="password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="可选"
+                    aria-label="删除密码（可选）"
+                />
+            </label>
+            {file && !deletePassword && (
+                <p className="text-sm font-bold">
+                    未设置删除密码：该文件将无法删除，仅管理页可凭密钥代为删除
+                </p>
+            )}
             {file && currentQuota && file.size > currentQuota.remaining && (
                 <p className="text-sm font-bold">该文件超出此凭证的剩余额度（{fmtBytes(currentQuota.remaining)}）</p>
             )}
@@ -153,7 +178,16 @@ export default function UploadPanel() {
                     <p className="text-sm text-gray">
                         凭证 {result.credential} · 第 {result.seq} 个文件
                     </p>
-                    <QrCard text={url} />
+                    <div className="flex flex-wrap gap-4">
+                        <div className="flex flex-col gap-1">
+                            <span className="text-sm text-gray">文件页</span>
+                            <QrCard text={url} />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <span className="text-sm text-gray">原始文件</span>
+                            <QrCard text={`${url}/raw`} />
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
+import FileDeleteForm from "@/components/file-delete-form";
 import FilePreview from "@/components/file-preview";
 import QrCard from "@/components/qr-code";
 import TextPreview from "@/components/text-preview";
@@ -15,7 +16,7 @@ type Props = PageProps<"/file/[credential]/[index]">;
 // generateMetadata 与页面同请求共享这一次查询
 const getFile = cache(async (credential: number, index: number) => {
     const [row] = await db
-        .select({ name: files.name, mime: files.mime, size: files.size, createdAt: files.createdAt })
+        .select({ name: files.name, mime: files.mime, size: files.size, deleteHash: files.deleteHash, createdAt: files.createdAt })
         .from(files)
         .where(and(eq(files.credential, credential), eq(files.seq, index)))
         .limit(1);
@@ -88,7 +89,17 @@ export default async function FilePage({ params }: Props) {
                             新窗口打开
                         </a>
                     </div>
-                    <QrCard />
+                    {row.deleteHash !== null && <FileDeleteForm credential={c} seq={i} />}
+                    <div className="flex flex-wrap gap-4">
+                        <div className="flex flex-col gap-1">
+                            <span className="text-sm text-gray">文件页</span>
+                            <QrCard />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <span className="text-sm text-gray">原始文件</span>
+                            <QrCard suffix="/raw" />
+                        </div>
+                    </div>
                 </div>
             </section>
         </div>

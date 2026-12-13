@@ -7,14 +7,15 @@
         "build": "next build",
         "start": "next start",
         "lint": "eslint",
-        "check": "rimraf .next && next typegen && eslint && tsc --noEmit",
+        "check": "rm -rf .next && next typegen && eslint && tsc --noEmit",
         "db:push": "tsx --env-file=.env.local ./src/lib/db/prepush.ts && drizzle-kit push && tsx --env-file=.env.local ./src/lib/db/postpush.ts"
     },
     "dependencies": {
-        "@libsql/client": "0.17.4",
+        "@libsql/client": "^0.17.4",
+        "bcryptjs": "^3.0.3",
         "drizzle-orm": "1.0.0-rc.4",
         "next": "16.2.10",
-        "qrcode-generator": "2.0.4",
+        "qrcode-generator": "^2.0.4",
         "react": "19.2.4",
         "react-dom": "19.2.4"
     },

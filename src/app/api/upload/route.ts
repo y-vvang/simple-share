@@ -1,9 +1,10 @@
+import bcrypt from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { constants } from "@/lib/constants";
 import { c, db } from "@/lib/db";
 import { credentialUsage, fileChunks, files } from "@/lib/db/schema";
-import { parseCredential, sanitizeMime, sanitizeName } from "@/lib/validate";
+import { parseCredential, parseDeletePassword, sanitizeMime, sanitizeName } from "@/lib/validate";
 
 class UploadAborted extends Error {}
 
@@ -16,6 +17,12 @@ export async function POST(request: NextRequest) {
 
     const name = sanitizeName(sp.get("name") ?? "");
     const mime = sanitizeMime(request.headers.get("content-type"));
+
+    // 可选的按文件删除密码：bcryptjs 哈希后随文件行存储，空表示只能由管理密钥删除
+    const pw = parseDeletePassword(request.headers.get("x-delete-password"));
+    if (pw === null) return fail("删除密码编码无效", 400);
+    if (pw.length > constants.upload.deletePasswordMax) return fail("删除密码过长", 400);
+    const deleteHash = pw ? await bcrypt.hash(pw, 10) : null;
 
     const declared = Number(request.headers.get("content-length"));
     if (!Number.isInteger(declared) || declared < 0) return fail("缺少有效的 Content-Length", 400);
@@ -43,7 +50,7 @@ export async function POST(request: NextRequest) {
     // 先落 files 行（触发器立即累加 used_bytes），随后流式写入分块；失败即删除该行回滚
     const [row] = await db
         .insert(files)
-        .values({ credential, seq, name, mime, size: declared, createdAt: new Date() })
+        .values({ credential, seq, name, mime, size: declared, deleteHash, createdAt: new Date() })
         .returning({ id: files.id });
     const fileId = row.id;
 
@@ -52,12 +59,19 @@ export async function POST(request: NextRequest) {
         let chunkSeq = 0;
         let off = 0;
         const buf = Buffer.alloc(constants.upload.chunkBytes);
+        // 分块按批落库：writeBatchChunks 块共用一次数据库往返
+        let pending: { fileId: number; seq: number; data: Buffer }[] = [];
+        const drain = async () => {
+            if (pending.length === 0) return;
+            await db.insert(fileChunks).values(pending);
+            pending = [];
+        };
         const flush = async (end: number) => {
             if (end === 0) return;
             chunkSeq += 1;
-            // 整块直接用 buf；末尾半块复制出独立缓冲，避免视图与复用缓冲互相干扰
-            const data = end === buf.length ? buf : Buffer.from(buf.subarray(0, end));
-            await db.insert(fileChunks).values({ fileId, seq: chunkSeq, data });
+            // 复制出独立缓冲：入队后 buf 立即被复用继续填充
+            pending.push({ fileId, seq: chunkSeq, data: Buffer.from(buf.subarray(0, end)) });
+            if (pending.length >= constants.upload.writeBatchChunks) await drain();
         };
 
         if (request.body) {
@@ -85,6 +99,7 @@ export async function POST(request: NextRequest) {
             }
         }
         await flush(off);
+        await drain();
         if (written !== declared) throw new UploadAborted("实际传输的数据与 Content-Length 不一致");
     } catch (e) {
         await db.delete(files).where(eq(files.id, fileId)).catch(() => {});

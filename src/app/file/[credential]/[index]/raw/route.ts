@@ -1,5 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 import type { NextRequest } from "next/server";
+import { constants } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { fileChunks, files } from "@/lib/db/schema";
 import { parseCredential, parseSeq } from "@/lib/validate";
@@ -23,21 +24,23 @@ export async function GET(request: NextRequest, ctx: Ctx) {
     // Content-Disposition 的 ASCII 回退名 + RFC 5987 编码的原名
     const ascii = file.name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_").slice(0, 50) || "file";
 
-    // 逐块从数据库拉取并流出，内存占用不超过单个分块
-    let seq = 0;
+    // 按批从数据库拉取并逐块流出：每次往返取 readBatchChunks 块，
+    // 内存上界约为两批（在途一批 + 流队列一批），文件永不整读入内存
+    let nextSeq = 1;
     const stream = new ReadableStream<Uint8Array>({
         async pull(controller) {
-            const [chunk] = await db
+            const rows = await db
                 .select({ data: fileChunks.data })
                 .from(fileChunks)
-                .where(and(eq(fileChunks.fileId, file.id), eq(fileChunks.seq, seq + 1)))
-                .limit(1);
-            if (!chunk) {
+                .where(and(eq(fileChunks.fileId, file.id), gte(fileChunks.seq, nextSeq)))
+                .orderBy(asc(fileChunks.seq))
+                .limit(constants.upload.readBatchChunks);
+            if (rows.length === 0) {
                 controller.close();
                 return;
             }
-            seq += 1;
-            controller.enqueue(chunk.data);
+            nextSeq += rows.length;
+            for (const r of rows) controller.enqueue(r.data);
         },
     });
 

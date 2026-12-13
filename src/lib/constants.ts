@@ -8,6 +8,11 @@ export const constants = {
         filenameMax: 200,
         // 上传/下载的固定分块大小，文件永远按块流式处理，不整读入内存
         chunkBytes: 1024 * 1024,
+        // 一次数据库往返读取/写入的分块数，批内字节约 N MB，同时决定内存上界与 Turso 报文大小
+        readBatchChunks: 8,
+        writeBatchChunks: 4,
+        // 按文件删除密码的最大长度（bcryptjs 哈希前）
+        deletePasswordMax: 200,
     },
     hardcode: {
         // 硬编码（base64 链接）模式下单文件最大字节数，链接长度约为其 1.4 倍

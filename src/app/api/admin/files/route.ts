@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
-import { db } from "@/lib/db";
+import { db, vacuum } from "@/lib/db";
 import { files } from "@/lib/db/schema";
 import { parseCredential, parseSeq } from "@/lib/validate";
 
@@ -29,5 +29,7 @@ export async function DELETE(request: NextRequest) {
         .where(and(eq(files.credential, credential), eq(files.seq, seq)))
         .returning({ id: files.id });
     if (deleted.length === 0) return Response.json({ error: "文件不存在" }, { status: 404 });
+    // 触发器已扣减 used_bytes 并清理分块；VACUUM 才把已删除字节从数据库文件中真正移除
+    await vacuum();
     return Response.json({ ok: true });
 }

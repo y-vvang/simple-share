@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - `npm run dev` — dev server (Turbopack; output goes to `.next/dev`, separate from build output)
-- `npm run check` — the verification command: wipe `.next`, `next typegen` (regenerates the globally available `PageProps` / `LayoutProps` / `RouteContext` types), ESLint, `tsc --noEmit`. There is no test suite. (`rimraf` is a globally installed package on this machine; `npm run` scripts execute under `cmd.exe`, so keep them Windows-safe.)
+- `npm run check` — the verification command: wipe `.next`, `next typegen` (regenerates the globally available `PageProps` / `LayoutProps` / `RouteContext` types), ESLint, `tsc --noEmit`. There is no test suite. (`rimraf` is a devDependency; `npm run` scripts execute under `cmd.exe`, so keep them Windows-safe.)
 - `npm run lint` — ESLint only (flat config in `eslint.config.mjs`; `next lint` no longer exists and `next build` never lints)
 - `npm run build` / `npm run start`
 - `npm run db:push` — apply `src/lib/db/schema.ts` to the database: `src/lib/db/prepush.ts` → `drizzle-kit push` → `src/lib/db/postpush.ts`, all loading `.env.local`. drizzle-kit cannot manage triggers — put trigger DDL in the prepush (drop) / postpush (recreate) hooks.
@@ -22,20 +22,22 @@ Ultra-lightweight (极轻量) file sharing with two modes:
 ### Routes
 
 - `/` — upload panel + hardcode panel + credential file-listing panel
-- `/file/{credential}/{index}` — server-rendered file card; inline preview for image/video/audio (fullscreen-capable) and `text/*` (mono `pre`), QR card, download / open-in-new-window buttons
+- `/file/{credential}/{index}` — server-rendered file card; inline preview for image/video/audio (fullscreen-capable) and `text/*` (mono `pre`), dual QR cards (page + raw), download / open-in-new-window buttons, per-file delete form (only when a delete password was set at upload)
 - `/file/{credential}/{index}/raw` — streamed file bytes (`?dl=1` switches `Content-Disposition` to attachment)
 - `/h` — hardcode viewer (client-side hash decode; media preview, `text/*` mono preview, QR card)
 - `/admin` — admin operations: enter `DELETE_SECRET_TOKEN` + credential → list (public data) / delete files
-- `/api/upload` (POST, raw body = file, query: credential/name) · `/api/quota` (GET) · `/api/files` (GET — public per-credential listing) · `/api/admin/files` (DELETE only, `x-admin-token` header)
+- `/api/upload` (POST, raw body = file, query: credential/name, optional `x-delete-password` header, percent-encoded so browser `fetch` can send non-Latin-1 passwords → bcryptjs-hashed into `files.delete_hash`) · `/api/quota` (GET) · `/api/files` (GET — public per-credential listing; DELETE — password-based per-file delete, percent-encoded `x-delete-password` header, see `parseDeletePassword`) · `/api/admin/files` (DELETE only, `x-admin-token` header)
 
 ### Key design decisions
 
-- **Streaming**: files live in `file_chunks` rows of `constants.upload.chunkBytes` (1MB). Upload reads `request.body` incrementally into one reusable buffer, inserting a chunk row each time it fills; download pulls one chunk per `ReadableStream` pull. The file is never fully buffered in memory in either direction.
+- **Streaming**: files live in `file_chunks` rows of `constants.upload.chunkBytes` (1MB). Upload reads `request.body` incrementally into one reusable buffer, inserting chunk rows in batches of `constants.upload.writeBatchChunks` per DB round trip; download fetches `constants.upload.readBatchChunks` chunks per `ReadableStream` pull and enqueues them one by one (memory bound ≈ two batches). The file is never fully buffered in memory in either direction.
 - **Quota**: `credential_usage.used_bytes` is maintained by triggers on `files` insert/delete (prepush drops, postpush recreates them — drizzle-kit cannot manage triggers). The upload route pre-checks the cap, then re-checks the trigger-maintained total after streaming to settle concurrent uploads.
 - **Ordinals**: the `{index}` in `/file/{c}/{i}` is claimed atomically from `credential_usage.last_seq` (insert … onConflictDoUpdate … returning). `last_seq` only grows: deleted ordinals leave gaps, so a shared URL never comes to point at different content.
 - **Failure = delete the row**: any mid-upload error (Content-Length mismatch, client abort, over cap) deletes the `files` row — the delete trigger rolls `used_bytes` back and cascades chunk cleanup. Deletion in the admin route relies on the same trigger.
-- **Public listing**: `/api/files` is unauthenticated by design — anyone entering a credential sees its filenames/sizes/ordinals; only deletion is privileged (admin page + token). `FileTable` is the shared table used by both the home listing panel and the admin page.
-- **QR**: one `QrCard` client component (QR rendered from the qrcode-generator module matrix, PNG via canvas / SVG via Blob download, module pixel size from `constants.qr.modulePx`). On `/file` and `/h` it encodes the page URL itself; over `constants.qr.maxUrlLength` it degrades to a hint.
+- **Delete really deletes**: SQLite `DELETE` only freelist pages, bytes stay in the file — the admin and password delete routes run `vacuum()` (src/lib/db) after removing the row, which rewrites the database and physically purges the bytes. Failure of `vacuum` is logged and non-fatal. Failed-upload rollbacks do not vacuum; the next real delete reclaims that space too.
+- **Per-file delete password**: optional at upload (`x-delete-password` header, bcryptjs cost 10, stored in `files.delete_hash`). Set → the file page shows a delete form, `DELETE /api/files` verifies the password. Not set → current behavior (only the admin token can delete); the upload panel warns about this. The admin token can always delete any file.
+- **Public listing**: `/api/files` GET is unauthenticated by design — anyone entering a credential sees its filenames/sizes/ordinals; deletion is privileged by admin token or per-file password. `FileTable` is the shared table used by both the home listing panel and the admin page.
+- **QR**: one `QrCard` client component (QR rendered from the qrcode-generator module matrix, PNG via canvas / SVG via Blob download, module pixel size from `constants.qr.modulePx`). On `/h` and the upload result it encodes the URL it is given (`text` prop, `suffix` appended to it or to the page URL); `/file` shows two cards — page URL and `suffix="/raw"`. Over `constants.qr.maxUrlLength` it degrades to a hint.
 
 ## Architecture
 
